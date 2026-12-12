@@ -1,3 +1,15 @@
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
 name: Sincronizador Diario Diangel
 
 on:
@@ -32,3 +44,19 @@ jobs:
           BELATRIZ_USER: ${{ secrets.BELATRIZ_USER }}
           BELATRIZ_PASS: ${{ secrets.BELATRIZ_PASS }}
         run: python sincronizador.py
+
+      - name: Mantener workflow activo (evitar bloqueo de 60 días)
+        if: always()
+        run: |
+          LAST_COMMIT_TS=$(git log -1 --format=%ct)
+          NOW_TS=$(date +%s)
+          DAYS_DIFF=$(( (NOW_TS - LAST_COMMIT_TS) / 86400 ))
+          echo "Días desde el último commit: $DAYS_DIFF"
+          if [ "$DAYS_DIFF" -ge 30 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            date -u +"%Y-%m-%dT%H:%M:%SZ" > .last-keepalive
+            git add .last-keepalive
+            git commit -m "chore: keepalive automático para evitar pausa de 60 días"
+            git push
+          fi
